@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Fair Split — Sublet Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: 'Fraunces', Georgia, serif;
+      background: #f4efe6;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      opacity: 0.45;
+      cursor: pointer;
+    }
+    input:focus { outline: none; }
+    .person-card { transition: transform 0.2s ease; }
+    .person-card:hover { transform: translateY(-2px); }
+
+    @media (max-width: 900px) {
+      .lease-card {
+        grid-template-columns: 1fr 1fr !important;
+      }
+    }
+    @media (max-width: 560px) {
+      .lease-card {
+        grid-template-columns: 1fr !important;
+      }
+      .people-grid {
+        grid-template-columns: 1fr !important;
+      }
+    }
+  </style>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useMemo } = React;
+
+    // --- helpers ---------------------------------------------------------------
+    const toDate = (s) => {
+      const [y, m, d] = s.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    };
+    const nightsBetween = (start, end) => {
+      const ms = toDate(end) - toDate(start);
+      return Math.max(0, Math.round(ms / 86400000));
+    };
+    const fmt = (n) =>
+      n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+    const fmt2 = (n) =>
+      n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+
+    // --- component -------------------------------------------------------------
+    function SubletCalculator() {
+      const [totalRent, setTotalRent] = useState(16086);
+      const [leaseStart, setLeaseStart] = useState("2026-05-27");
+      const [leaseEnd, setLeaseEnd] = useState("2026-08-22");
+
+      const [people, setPeople] = useState([
+        { name: "Sydney",  start: "2026-05-27", end: "2026-08-15" },
+        { name: "Ana",     start: "2026-05-27", end: "2026-08-22" },
+        { name: "Adriana", start: "2026-06-08", end: "2026-08-22" },
+        { name: "Amy",     start: "2026-06-08", end: "2026-08-15" },
+      ]);
+
+      const leaseNights = nightsBetween(leaseStart, leaseEnd);
+
+      const calc = useMemo(() => {
+        const rows = people.map((p) => ({
+          ...p,
+          nights: nightsBetween(p.start, p.end),
+        }));
+        const totalPN = rows.reduce((s, r) => s + r.nights, 0);
+        const rate = totalPN > 0 ? totalRent / totalPN : 0;
+        return {
+          rows: rows.map((r) => ({ ...r, owes: r.nights * rate })),
+          totalPN,
+          rate,
+        };
+      }, [people, totalRent]);
+
+      const update = (i, field, value) => {
+        setPeople((prev) => prev.map((p, idx) => (idx === i ? { ...p, [field]: value } : p)));
+      };
+
+      const accent = ["#d64545", "#e8a33d", "#3d7a5f", "#5a6fb8"];
+
+      return (
+        <div style={styles.page}>
+          <div style={styles.shell}>
+            <header style={styles.header}>
+              <div style={styles.eyebrow}>sublet / split / summer '26</div>
+              <h1 style={styles.title}>
+                The <em style={styles.em}>Fair</em> Split.
+              </h1>
+              <p style={styles.subtitle}>
+                Pro-rated by person-nights. Change anyone's dates — everyone's share updates.
+              </p>
+            </header>
+
+            <section style={styles.leaseCard} className="lease-card">
+              <div style={styles.leaseField}>
+                <label style={styles.label}>Total rent</label>
+                <div style={styles.moneyWrap}>
+                  <span style={styles.moneyPrefix}>$</span>
+                  <input
+                    type="number"
+                    value={totalRent}
+                    onChange={(e) => setTotalRent(Number(e.target.value) || 0)}
+                    style={styles.moneyInput}
+                  />
+                </div>
+              </div>
+              <div style={styles.leaseField}>
+                <label style={styles.label}>Lease start</label>
+                <input
+                  type="date"
+                  value={leaseStart}
+                  onChange={(e) => setLeaseStart(e.target.value)}
+                  style={styles.dateInput}
+                />
+              </div>
+              <div style={styles.leaseField}>
+                <label style={styles.label}>Lease end</label>
+                <input
+                  type="date"
+                  value={leaseEnd}
+                  onChange={(e) => setLeaseEnd(e.target.value)}
+                  style={styles.dateInput}
+                />
+              </div>
+              <div style={styles.leaseStat}>
+                <div style={styles.statNum}>{leaseNights}</div>
+                <div style={styles.statLabel}>nights total</div>
+              </div>
+              <div style={styles.leaseStat}>
+                <div style={styles.statNum}>{fmt2(calc.rate)}</div>
+                <div style={styles.statLabel}>per person / night</div>
+              </div>
+            </section>
+
+            <section style={styles.peopleGrid} className="people-grid">
+              {calc.rows.map((r, i) => {
+                const pct = calc.totalPN > 0 ? (r.nights / calc.totalPN) * 100 : 0;
+                return (
+                  <article key={i} style={styles.personCard} className="person-card">
+                    <div style={{ ...styles.accentBar, background: accent[i] }} />
+                    <div style={styles.personHead}>
+                      <input
+                        value={r.name}
+                        onChange={(e) => update(i, "name", e.target.value)}
+                        style={styles.nameInput}
+                      />
+                      <div style={{ ...styles.bigPrice, color: accent[i] }}>{fmt(r.owes)}</div>
+                    </div>
+
+                    <div style={styles.dateRow}>
+                      <div style={styles.dateBlock}>
+                        <span style={styles.dateLabel}>arrives</span>
+                        <input
+                          type="date"
+                          value={r.start}
+                          onChange={(e) => update(i, "start", e.target.value)}
+                          style={styles.dateInputSm}
+                        />
+                      </div>
+                      <div style={styles.arrow}>→</div>
+                      <div style={styles.dateBlock}>
+                        <span style={styles.dateLabel}>leaves</span>
+                        <input
+                          type="date"
+                          value={r.end}
+                          onChange={(e) => update(i, "end", e.target.value)}
+                          style={styles.dateInputSm}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={styles.meta}>
+                      <span style={styles.nightsBadge}>{r.nights} nights</span>
+                      <span style={styles.pctText}>{pct.toFixed(1)}% of total</span>
+                    </div>
+
+                    <div style={styles.barTrack}>
+                      <div
+                        style={{
+                          ...styles.barFill,
+                          width: `${pct}%`,
+                          background: accent[i],
+                        }}
+                      />
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+
+            <footer style={styles.footer}>
+              <div style={styles.footerRow}>
+                <span style={styles.footerLabel}>sum of all shares</span>
+                <span style={styles.footerVal}>
+                  {fmt2(calc.rows.reduce((s, r) => s + r.owes, 0))}
+                </span>
+              </div>
+              <div style={{ ...styles.footerRow, borderBottom: "none" }}>
+                <span style={styles.footerLabel}>total rent</span>
+                <span style={styles.footerVal}>{fmt2(totalRent)}</span>
+              </div>
+              <div style={styles.footerNote}>
+                Rounding differences of a dollar or two are normal — just split the remainder however feels right.
+              </div>
+            </footer>
+          </div>
+        </div>
+      );
+    }
+
+    // --- styles ----------------------------------------------------------------
+    const styles = {
+      page: {
+        minHeight: "100vh",
+        background: "#f4efe6",
+        backgroundImage:
+          "radial-gradient(circle at 15% 10%, #ead7b7 0%, transparent 35%), radial-gradient(circle at 85% 80%, #e6d4c4 0%, transparent 40%)",
+        fontFamily: "'Fraunces', Georgia, serif",
+        color: "#2a2420",
+        padding: "48px 24px",
+      },
+      shell: { maxWidth: 1100, margin: "0 auto" },
+      header: { marginBottom: 40 },
+      eyebrow: {
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 11,
+        letterSpacing: "0.2em",
+        textTransform: "uppercase",
+        color: "#8a7a6a",
+        marginBottom: 16,
+      },
+      title: {
+        fontFamily: "'Fraunces', serif",
+        fontSize: "clamp(48px, 8vw, 88px)",
+        fontWeight: 300,
+        letterSpacing: "-0.03em",
+        lineHeight: 0.95,
+        margin: 0,
+        color: "#1a1612",
+      },
+      em: { fontStyle: "italic", fontWeight: 600, color: "#d64545" },
+      subtitle: {
+        fontSize: 17,
+        color: "#6b5e52",
+        marginTop: 16,
+        maxWidth: 520,
+        lineHeight: 1.5,
+      },
+      leaseCard: {
+        background: "#faf6ef",
+        border: "1px solid #2a2420",
+        borderRadius: 4,
+        padding: "24px 28px",
+        marginBottom: 40,
+        display: "grid",
+        gridTemplateColumns: "1.2fr 1fr 1fr 0.8fr 0.8fr",
+        gap: 28,
+        alignItems: "end",
+        boxShadow: "6px 6px 0 #2a2420",
+      },
+      leaseField: { display: "flex", flexDirection: "column", gap: 8 },
+      label: {
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 10,
+        letterSpacing: "0.15em",
+        textTransform: "uppercase",
+        color: "#8a7a6a",
+      },
+      moneyWrap: {
+        display: "flex",
+        alignItems: "baseline",
+        borderBottom: "2px solid #2a2420",
+        paddingBottom: 4,
+      },
+      moneyPrefix: {
+        fontFamily: "'Fraunces', serif",
+        fontSize: 24,
+        color: "#8a7a6a",
+        marginRight: 4,
+      },
+      moneyInput: {
+        fontFamily: "'Fraunces', serif",
+        fontSize: 28,
+        fontWeight: 500,
+        border: "none",
+        background: "transparent",
+        width: "100%",
+        color: "#1a1612",
+        padding: 0,
+      },
+      dateInput: {
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 14,
+        border: "none",
+        borderBottom: "2px solid #2a2420",
+        background: "transparent",
+        padding: "4px 0",
+        color: "#1a1612",
+      },
+      leaseStat: { borderLeft: "1px solid #d4c5b0", paddingLeft: 20 },
+      statNum: {
+        fontFamily: "'Fraunces', serif",
+        fontSize: 32,
+        fontWeight: 500,
+        lineHeight: 1,
+        color: "#1a1612",
+      },
+      statLabel: {
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 10,
+        letterSpacing: "0.15em",
+        textTransform: "uppercase",
+        color: "#8a7a6a",
+        marginTop: 6,
+      },
+      peopleGrid: {
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))",
+        gap: 20,
+        marginBottom: 40,
+      },
+      personCard: {
+        position: "relative",
+        background: "#faf6ef",
+        border: "1px solid #2a2420",
+        borderRadius: 4,
+        padding: "28px 28px 24px",
+        overflow: "hidden",
+        boxShadow: "4px 4px 0 #2a2420",
+      },
+      accentBar: { position: "absolute", top: 0, left: 0, right: 0, height: 6 },
+      personHead: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "baseline",
+        marginBottom: 24,
+        marginTop: 8,
+        gap: 12,
+      },
+      nameInput: {
+        fontFamily: "'Fraunces', serif",
+        fontSize: 28,
+        fontWeight: 500,
+        border: "none",
+        background: "transparent",
+        color: "#1a1612",
+        width: "55%",
+        padding: 0,
+        letterSpacing: "-0.01em",
+      },
+      bigPrice: {
+        fontFamily: "'Fraunces', serif",
+        fontSize: 34,
+        fontWeight: 600,
+        letterSpacing: "-0.02em",
+      },
+      dateRow: { display: "flex", alignItems: "flex-end", gap: 14, marginBottom: 18 },
+      dateBlock: { flex: 1, display: "flex", flexDirection: "column", gap: 6 },
+      dateLabel: {
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 10,
+        letterSpacing: "0.15em",
+        textTransform: "uppercase",
+        color: "#8a7a6a",
+      },
+      dateInputSm: {
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 13,
+        border: "none",
+        borderBottom: "1.5px solid #2a2420",
+        background: "transparent",
+        padding: "4px 0",
+        color: "#1a1612",
+      },
+      arrow: {
+        fontFamily: "'Fraunces', serif",
+        fontSize: 20,
+        color: "#8a7a6a",
+        paddingBottom: 4,
+      },
+      meta: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginBottom: 10,
+      },
+      nightsBadge: {
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 12,
+        fontWeight: 500,
+        color: "#1a1612",
+        background: "#ead7b7",
+        padding: "4px 10px",
+        borderRadius: 2,
+      },
+      pctText: { fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: "#8a7a6a" },
+      barTrack: { height: 4, background: "#e6dccb", borderRadius: 2, overflow: "hidden" },
+      barFill: { height: "100%", transition: "width 0.35s cubic-bezier(0.4, 0, 0.2, 1)" },
+      footer: {
+        background: "#1a1612",
+        color: "#f4efe6",
+        padding: "28px 32px",
+        borderRadius: 4,
+      },
+      footerRow: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "baseline",
+        padding: "10px 0",
+        borderBottom: "1px solid #3a322b",
+      },
+      footerLabel: {
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 11,
+        letterSpacing: "0.15em",
+        textTransform: "uppercase",
+        color: "#8a7a6a",
+      },
+      footerVal: { fontFamily: "'Fraunces', serif", fontSize: 26, fontWeight: 500 },
+      footerNote: {
+        fontFamily: "'Fraunces', serif",
+        fontSize: 14,
+        fontStyle: "italic",
+        color: "#8a7a6a",
+        marginTop: 16,
+        lineHeight: 1.5,
+      },
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<SubletCalculator />);
+  </script>
+</body>
+</html>
